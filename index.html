@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K Datagate — Connecting to IT Support Portal</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #141417;
+            color: #F5F5F7;
+            font-family: "Segoe UI", system-ui, sans-serif;
+            padding: 20px;
+        }
+        .box {
+            max-width: 420px;
+            width: 100%;
+            background: #1E1E22;
+            border: 1px solid #2E2E35;
+            border-top: 4px solid #E8731A;
+            border-radius: 16px;
+            padding: 32px 28px;
+            text-align: center;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+        }
+        .k-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: #FFFFFF;
+            margin-bottom: 16px;
+        }
+        h1 { margin: 0 0 8px; font-size: 20px; }
+        p { margin: 0 0 18px; color: #A1A1AA; font-size: 14px; line-height: 1.5; }
+        .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(232, 115, 26, 0.25);
+            border-top-color: #E8731A;
+            border-radius: 50%;
+            margin: 0 auto 16px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        button {
+            display: none;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            background: #E8731A;
+            color: #FFFFFF;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button:hover { background: #CF610F; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <div class="k-mark">
+            <svg width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <rect x="10" y="8" width="12" height="48" fill="#E8731A"/>
+                <polygon points="24,25 44,8 56,8 37,25" fill="#E8731A"/>
+                <polygon points="22,29 38,29 55,56 41,56 30,38 22,38" fill="#E8731A"/>
+            </svg>
+        </div>
+        <div class="spinner" id="spinner"></div>
+        <h1 id="title">Connecting to K Datagate Portal...</h1>
+        <p id="msg">Redirecting you to the live IT Support server.</p>
+        <button id="retry-btn" onclick="connect()">Try Again</button>
+    </div>
+
+    <script>
+        // Replace these two values with your GitHub username and Secret Gist ID
+        const GITHUB_USER = "AzlanGhan";
+        const GIST_ID = "740bc8c5a13194eb2bc36a67f245b17b";
+        const GIST_FILE = "portal_url.txt";
+
+        const spinner = document.getElementById("spinner");
+        const titleEl = document.getElementById("title");
+        const msgEl = document.getElementById("msg");
+        const retryBtn = document.getElementById("retry-btn");
+
+        function showOffline(title, message) {
+            spinner.style.display = "none";
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            retryBtn.style.display = "inline-block";
+        }
+
+        async function fetchLiveUrl() {
+            try {
+                const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, { cache: "no-store" });
+                if (res.ok) {
+                    const data = await res.json();
+                    const content = data?.files?.[GIST_FILE]?.content;
+                    if (content) return content.trim();
+                }
+            } catch {}
+
+            const rawRes = await fetch(
+                `https://gist.githubusercontent.com/${GITHUB_USER}/${GIST_ID}/raw/${GIST_FILE}?t=${Date.now()}`,
+                { cache: "no-store" }
+            );
+            if (!rawRes.ok) throw new Error("Unable to reach redirect service.");
+            return (await rawRes.text()).trim();
+        }
+
+        async function connect() {
+            spinner.style.display = "block";
+            retryBtn.style.display = "none";
+            titleEl.textContent = "Connecting to K Datagate Portal...";
+            msgEl.textContent = "Redirecting you to the live IT Support server.";
+
+            try {
+                const target = await fetchLiveUrl();
+                if (!target || target.toUpperCase() === "OFFLINE") {
+                    showOffline(
+                        "IT Support Portal is Offline",
+                        "The portal host is currently offline or restarting. Please try again in a moment."
+                    );
+                    return;
+                }
+                if (!/^https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com\/?$/.test(target)) {
+                    showOffline("Invalid Portal Address", "Please contact IT Support.");
+                    return;
+                }
+                window.location.replace(target);
+            } catch {
+                showOffline(
+                    "Connection Issue",
+                    "Could not fetch the live portal link right now. Please try again."
+                );
+            }
+        }
+
+        connect();
+    </script>
+</body>
+</html>
